@@ -1,26 +1,34 @@
-import { AnimatePresence } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import ActivityBar from "../components/ActivityBar";
 import TopBar from "../components/TopBar";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Explorer from "../components/Explorer";
 import { useParams } from "react-router";
 import { getProjectById } from "../features/api/project";
 import { useDispatch } from "react-redux";
 import { setCurrentProject } from "../redux/projectSlice";
-import { useEffect } from "react";
-import { getTree } from "../features/api/file";
-import { motion } from "motion/react";
-import { Bot, Code2, Eye, Files, Maximize2, Minimize, Sparkles, TerminalSquare } from "lucide-react";
+import { getTree, updateFile } from "../features/api/file";
+import { createAutosave } from "../utils/autosave";
+import { Bot, Code2, Eye, Files, Maximize2, Minimize, TerminalSquare } from "lucide-react";
 import Preview from "../components/Preview";
 import Editor from "../components/Editor";
 import BottomPanel from "../components/BottomPanel";
 import AiChat from "../components/AiChat";
+import ProjectWorkflow from "../components/ProjectWorkflow";
 
-const ProjectPage = () => {
-  const { id } = useParams();
+function updateTreeContent(nodes, id, content) {
+  return nodes.map(node => {
+    if (node._id === id) return { ...node, content };
+    if (node.children?.length) return { ...node, children: updateTreeContent(node.children, id, content) };
+    return node;
+  });
+}
+
+const ProjectWorkspace = ({ id }) => {
   const dispatch = useDispatch();
 
   const [showPreview, setShowPreview] = useState(false);
+  const [showWorkflow, setShowWorkflow] = useState(false);
 
   const [isPreviewFullScreen, setIsPreviewFullScreen] = useState(false);
 
@@ -28,41 +36,89 @@ const ProjectPage = () => {
 
   const [showAiChat, setShowAiChat] = useState(true);
 
-  const [showTerminal, setShowTerminal] = useState(true);
-
   const [tree, setTree] = useState([]);
 
-  const [openTabs, setOpenTabs] = useState([]);
-
-  const [activeTab, setActiveTab] = useState(null);
+  const [openIds, setOpenIds] = useState([]);
+  const [activeId, setActiveId] = useState(null);
+  const [drafts, setDrafts] = useState({});
+  const files = useMemo(() => {
+    const byId = new Map();
+    function visit(nodes) {
+      for (const node of nodes) {
+        if (node.type === "file") byId.set(node._id, node);
+        if (node.children?.length) visit(node.children);
+      }
+    }
+    visit(tree);
+    return byId;
+  }, [tree]);
+  const openTabs = openIds.map(id => files.get(id)).filter(Boolean);
+  const activeTab = openTabs.find(tab => tab._id === activeId) ?? openTabs.at(-1);
 
   const [showBottomPanel, setShowBottomPanel] = useState(true);
 
   const [terminalSyncVersion, setTerminalSyncVersion] = useState(0);
 
-  const [mobilePane, setMobilePane] = useState("explorer");
-
-  const handleGetProject = async () => {
-    const data = await getProjectById(id);
-    dispatch(setCurrentProject(data));
-  };
-
-  const loadTree = async () => {
-    const data = await getTree(id);
-    setTree(data?.tree || []);
-    console.log();
-  };
+  const [autosave] = useState(() => createAutosave({
+    write: updateFile,
+    onDraft(fileId, draft) {
+      setDrafts(previous => {
+        const next = { ...previous };
+        if (draft) next[fileId] = draft;
+        else delete next[fileId];
+        return next;
+      });
+    },
+    onSaved(fileId, content) {
+      setTree(nodes => updateTreeContent(nodes, fileId, content));
+      setTerminalSyncVersion(version => version + 1);
+    },
+  }));
 
   useEffect(() => {
-    handleGetProject();
-    loadTree();
-  }, [id]);
+    function beforeUnload(event) {
+      if (autosave.hasPending()) {
+        event.preventDefault();
+        event.returnValue = true;
+      }
+    }
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", beforeUnload);
+      void autosave.flushAll();
+    };
+  }, [autosave]);
+
+  const [mobilePane, setMobilePane] = useState("explorer");
+
+  const loadTree = useCallback(function refresh() {
+    // A save may finish during a tree refresh. Read again before replacing newer content.
+    const revision = autosave.getRevision();
+    return getTree(id).then(data => {
+      if (revision !== autosave.getRevision()) return refresh();
+      if (data?.tree) setTree(data.tree);
+    });
+  }, [id, autosave]);
+
+  useEffect(() => {
+    let active = true;
+    getProjectById(id).then(data => {
+      if (active) dispatch(setCurrentProject(data));
+    });
+    void loadTree();
+    return () => { active = false; };
+  }, [dispatch, id, loadTree]);
 
   const openFile = (file) => {
-    const exists = openTabs.find((tab) => tab._id == file._id);
-    if (!exists) setOpenTabs((prev) => [...prev, file]);
-    setActiveTab(file);
+    setOpenIds(ids => ids.includes(file._id) ? ids : [...ids, file._id]);
+    setActiveId(file._id);
     setShowPreview(false);
+  };
+
+  const closeTab = async (fileId) => {
+    if (await autosave.flush(fileId)) {
+      setOpenIds(ids => ids.filter(id => id !== fileId));
+    }
   };
 
   return (
@@ -70,8 +126,19 @@ const ProjectPage = () => {
       <div className="pointer-events-none absolute -top-40 left-1/3 h-96 w-96 rounded-full bg-sky-500/10 blur-[140px]" />
       <div className="pointer-events-none absolute -top-20 right-1/4 h-80 w-80 rounded-full bg-violet-500/10 blur-[140px]" />
       <div className="relative z-10 h-14 shrink-0">
-        <TopBar showPreview={showPreview} setShowPreview={setShowPreview} />
+        <TopBar showPreview={showPreview} setShowPreview={setShowPreview} onOpenWorkflow={() => setShowWorkflow(true)} />
       </div>
+      {showWorkflow && (
+        <ProjectWorkflow tree={tree} drafts={drafts} onClose={() => setShowWorkflow(false)}
+          onOpenFile={fileId => {
+            const file = files.get(fileId);
+            if (!file) return;
+            openFile(file);
+            setMobilePane("editor");
+            setShowWorkflow(false);
+          }}
+        />
+      )}
 
       <div className="relative z-10 flex min-h-0 flex-1 overflow-hidden">
         <div className="hidden md:block">
@@ -174,9 +241,10 @@ const ProjectPage = () => {
               <Editor
                 activeTab={activeTab}
                 openTabs={openTabs}
-                setOpenTabs={setOpenTabs}
-                setActiveTab={setActiveTab}
-                onFileSaved={() => setTerminalSyncVersion((version) => version + 1)}
+                onSelect={setActiveId}
+                onClose={closeTab}
+                drafts={drafts}
+                autosave={autosave}
               />
             )}
           </div>
@@ -283,7 +351,7 @@ const ProjectPage = () => {
         setShowBottomPanel((v)=>!v)
     }}
     className={`flex flex-col cursor-pointer items-center gap-1 px-4 py-1 text-[11px] font-medium transition-colors ${
-      showTerminal ? "text-white" : "text-zinc-500"
+      showBottomPanel ? "text-white" : "text-zinc-500"
     }`}
   >
     <TerminalSquare size={18} />
@@ -296,4 +364,7 @@ const ProjectPage = () => {
   );
 };
 
-export default ProjectPage;
+export default function ProjectPage() {
+  const { id } = useParams();
+  return <ProjectWorkspace key={id} id={id} />;
+}

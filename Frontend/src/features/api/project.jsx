@@ -12,15 +12,15 @@ export const createProject = async ({name,description}) => {
 };
 
 
-const getProjectList = async (path) => {
-  const { data } = await axiosInstance.get(path);
+const getProjectList = async (path, signal) => {
+  const { data } = await axiosInstance.get(path, { signal, timeout: 12000 });
   if (!Array.isArray(data?.project)) {
     throw new Error("The server returned an invalid project list.");
   }
   return data.project;
 };
 
-export const getProjects = () => getProjectList("/api/project");
+export const getProjects = (signal) => getProjectList("/api/project", signal);
 
 export const getProjectById = async (id) => {
   try {
@@ -31,8 +31,8 @@ export const getProjectById = async (id) => {
   }
 };
 
-export const getStarredProjects = () =>
-  getProjectList("/api/project/starred");
+export const getStarredProjects = (signal) =>
+  getProjectList("/api/project/starred", signal);
 
 
 export const toggleStar = async (id) => {

@@ -1,4 +1,6 @@
-import redis from "../../../shared/redis/redis.js";
+import { createRedisClient } from "../../../shared/redis/redis.js";
+
+const redis = createRedisClient();
 
 export const authMiddleware = async (req, res, next) => {
   try {
@@ -12,7 +14,7 @@ export const authMiddleware = async (req, res, next) => {
 
     const result = await redis.get(`session-${sessionId}`);
 
-    if (!sessionId) {
+    if (!result) {
       return res.status(401).json({
         message: "Session Not Found",
       });

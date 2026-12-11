@@ -7,13 +7,16 @@ import {
   Loader2,
   Send,
   Sparkles,
-  TerminalSquare,
+  History,
   User,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useDispatch, useSelector } from "react-redux";
 import { setUserData } from "../redux/userSlice";
+
+import ChatHistory from "./ChatHistory";
+import { axiosInstance } from "../utils/axiosInstance";
 
 const TOOL_META = {
   folder_created: {
@@ -34,7 +37,7 @@ const TOOL_META = {
   file_deleted: {
     icon: FileMinus,
     color: "text-violet-400",
-    label: "Ran command",
+    label: "Deleted file",
   },
 };
 
@@ -57,16 +60,32 @@ const ToolBadge = ({ toolType, detail }) => {
   );
 };
 
-const AiChat = ({ projectId, history = [], reloadTree, onFilesChanged }) => {
+const AiChat = ({ projectId, reloadTree, onFilesChanged }) => {
   const dispatch = useDispatch();
   const { userData } = useSelector((state) => state.user);
   const [messages, setMessages] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
 
-  console.log("messages are:-", messages);
+  const [showHistory, setShowHistory] = useState(false);
+  const [restoring, setRestoring] = useState(true);
+  const [chatError, setChatError] = useState("");
+  useEffect(() => {
+    const controller = new AbortController();
+    axiosInstance.get("/api/ai/history/" + encodeURIComponent(projectId), { signal: controller.signal, timeout: 12000 })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        setMessages(data.turns.slice().reverse().flatMap(turn => [
+          { role: "user", content: turn.prompt },
+          ...(turn.reply ? [{ role: "assistant", content: turn.reply }] : []),
+        ]));
+      })
+      .catch(() => { if (!controller.signal.aborted) setChatError("Couldn’t load recent messages. Open History to retry."); })
+      .finally(() => { if (!controller.signal.aborted) setRestoring(false); });
+    return () => controller.abort();
+  }, [projectId]);
 
-  const onEvent = async (toolType, data) => {
+  const onEvent = (toolType, data) => {
     if (toolType === "credits") {
       dispatch(setUserData({ ...userData, credits: data.credits }));
     }
@@ -107,10 +126,10 @@ const AiChat = ({ projectId, history = [], reloadTree, onFilesChanged }) => {
       setMessages((prev) => {
         let copy = [...prev];
         let last = copy[copy.length - 1];
-        if (last?.role == "assistent") {
+        if (last?.role == "assistant") {
           copy[copy.length - 1] = { ...last, content };
         } else {
-          copy.push({ role: "assistent", content });
+          copy.push({ role: "assistant", content });
         }
         return copy;
       });
@@ -122,13 +141,15 @@ const AiChat = ({ projectId, history = [], reloadTree, onFilesChanged }) => {
   };
 
   const handleChat = async () => {
+    if (loading || restoring || !message.trim()) return;
+    setChatError("");
     let projectFilesChanged = false;
     setLoading(true);
     try {
-      setMessages((prev) => [...prev, { role: "user", content: { message } }]);
+      setMessages((prev) => [...prev, { role: "user", content: message }]);
       let msg = message;
       setMessage("");
-      history = messages;
+      const history = messages.filter(m => m.role === "user" || m.role === "assistant").slice(-6);
       const response = await fetch(
         `${import.meta.env.VITE_SERVER_URL}/api/ai/chat`,
         {
@@ -151,7 +172,7 @@ const AiChat = ({ projectId, history = [], reloadTree, onFilesChanged }) => {
         try {
           const data = await response.json();
           msg = data?.message || msg;
-        } catch {}
+        } catch { /* The gateway may return a response without JSON. */ }
 
         throw new Error(msg);
       }
@@ -195,7 +216,7 @@ const AiChat = ({ projectId, history = [], reloadTree, onFilesChanged }) => {
             let data;
             try {
               data = JSON.parse(dataText);
-            } catch (error) {
+            } catch {
               data = {
                 content: dataText,
               };
@@ -212,16 +233,14 @@ const AiChat = ({ projectId, history = [], reloadTree, onFilesChanged }) => {
 
             onEvent(eventType, data);
 
-            console.log("data:", data);
-            console.log("event Type:", eventType);
+
           }
         }
       } finally {
         reader.releaseLock();
       }
     } catch (error) {
-      console.log(error);
-      return null;
+      setChatError(error.message);
     }
     finally{
       setLoading(false)
@@ -235,7 +254,10 @@ const AiChat = ({ projectId, history = [], reloadTree, onFilesChanged }) => {
         <span className="text-xs font-semibold tracking-wider text-zinc-300">
           HexoraAI Chat
         </span>
+        <button type="button" onClick={() => setShowHistory(true)} className="ml-auto flex items-center gap-1 rounded p-1 text-xs text-zinc-300 hover:bg-white/10"><History size={14} />History</button>
       </div>
+      {showHistory && <ChatHistory projectId={projectId} onClose={() => setShowHistory(false)} />}
+      {chatError && <p role="alert" className="px-3 py-2 text-xs text-amber-300">{chatError}</p>}
 
       <div className="flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length == 0 && (
@@ -326,7 +348,7 @@ const AiChat = ({ projectId, history = [], reloadTree, onFilesChanged }) => {
             onClick={handleChat}
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
-            disabled={loading}
+            disabled={loading || restoring || !message.trim()}
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-b from-sky-500 to-pink-600 text-white shadow-[0_1px_0_rgba(255,255,0.2)_inset] transition-opacity hover:from-sky-400 hover:to-red-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
           >
             {loading ? (

@@ -33,15 +33,9 @@ export const createFile = async ({projectId,parentId,name,content="",language="p
   }
 };
 
-export const updateFile = async ({name,content="",id}) => {
-  try {
-    const { data } = await axiosInstance.post(`/api/file/update/${id}`,{
-        name,content
-    });
-    return data;
-  } catch (error) {
-    console.log(error);
-  }
+export const updateFile = async ({ name, content, id }) => {
+  const { data } = await axiosInstance.post(`/api/file/update/${id}`, { name, content });
+  return data;
 };
 
 export const deleteFile = async (id) => {

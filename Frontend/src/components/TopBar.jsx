@@ -1,21 +1,21 @@
-import { Code2, Eye } from "lucide-react";
+import { Code2, Eye, Workflow } from "lucide-react";
 import { motion } from "motion/react";
 import { useSelector } from "react-redux";
 
-const TopBar = ({showPreview,setShowPreview}) => {
+const TopBar = ({showPreview,setShowPreview,onOpenWorkflow}) => {
   const { currentProject } = useSelector((state) => state.project);
 
   return (
     <div className="relative flex h-14 items-center justify-between border-b border-white/[0.06] bg-[#111113]/90 px-4 backdrop-blur-xl">
 
-      <div className="flex items-center gap-3">
-        <div className="text-white text-lg font-bold text-transparent">
+      <div className="flex min-w-0 items-center gap-3">
+        <div className="shrink-0 text-white text-lg font-bold text-transparent">
           Hexora IDE
         </div>
 
         <div className="h-4 w-px bg-white/10" />
 
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[13px]">
             📁
           </div>
@@ -25,7 +25,11 @@ const TopBar = ({showPreview,setShowPreview}) => {
         </div>
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button type="button" onClick={onOpenWorkflow} aria-haspopup="dialog"
+          className="flex cursor-pointer items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-zinc-300 hover:bg-white/10 hover:text-white">
+          <Workflow size={15} /> Workflow
+        </button>
 
         <motion.button
           whileHover={{ scale: 1.05 }}

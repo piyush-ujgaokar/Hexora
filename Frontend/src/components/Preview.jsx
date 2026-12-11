@@ -1,24 +1,12 @@
-import React from "react";
 import { useMemo } from "react";
+import { selectPreviewFiles } from "../utils/previewFiles";
 
 const Preview = ({ tree }) => {
   const srcDoc = useMemo(() => {
-    let html = "";
-    let css = "";
-    let js = "";
-
-    const walk = (items = []) => {
-      for (const item of items) {
-        if (item.type == "file") {
-          if (item.name == "index.html") html = item.content || "";
-          if (item.name.endsWith("css")) css = item.content || "";
-          if (item.name.endsWith("js")) js = item.content || "";
-        }
-        if (item.children?.length) walk(item.children);
-      }
-    };
-
-    walk(tree);
+    const files = selectPreviewFiles(tree);
+    let html = files.html?.content || "";
+    const css = files.css?.content;
+    const js = files.js?.content;
 
     if (!html) {
       return `
@@ -53,7 +41,7 @@ const Preview = ({ tree }) => {
       const script = `<script>\n${js}\n</script>`;
       html = html.includes("</body>")
         ? html.replace("</body>", `${script}</body>`)
-        : (html = script);
+        : script;
     }
 
     return html;

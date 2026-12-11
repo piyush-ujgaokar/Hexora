@@ -14,7 +14,7 @@ const compactTree = (items = []) => {
   }));
 };
 
-export const fileTools = ({ projectId, userId }) => {
+export const fileTools = ({ projectId, userId, recordChange }) => {
   const getTreeTool = tool(
     async () => {
       console.log("Ai tool:- getTree()");
@@ -121,6 +121,7 @@ export const fileTools = ({ projectId, userId }) => {
     async ({ name, parentId }) => {
       console.log("Ai tool:- createFolderTool()");
       const folder = await createFolder({ projectId, parentId, userId, name });
+      await recordChange({ operation: "Created folder", fileId: folder._id, name: folder.name });
 
       return JSON.stringify({
         success: true,
@@ -160,6 +161,7 @@ export const fileTools = ({ projectId, userId }) => {
     async ({ name, parentId, content, language }) => {
       console.log("Ai tool:- createFileTool()");
       const file = await createFile({ projectId, parentId, userId, name, content,language:language || "plaintext"});
+      await recordChange({ operation: "Created", fileId: file._id, name: file.name, after: file.content });
 
       return JSON.stringify({
         success: true,
@@ -207,7 +209,8 @@ export const fileTools = ({ projectId, userId }) => {
   const updateFileTool = tool(
     async ({ name, content, fileId }) => {
       console.log("Ai tool:- updateFileTool()");
-      const file = await updateFile({ userId, name, content, id:fileId});
+      const { file, previous } = await updateFile({ projectId, userId, name, content, id:fileId });
+      await recordChange({ operation: "Updated", fileId, name: file.name, previousName: previous.name, before: previous.content, after: file.content });
 
       return JSON.stringify({
         success: true,
@@ -249,7 +252,8 @@ export const fileTools = ({ projectId, userId }) => {
   const deleteFileTool = tool(
     async ({ fileId }) => {
       console.log("Ai tool:- updateFileTool()");
-      const file = await deleteFile({ userId, id:fileId});
+      const file = await deleteFile({ projectId, userId, id:fileId });
+      await recordChange({ operation: "Deleted", fileId, name: file.name, before: file.content });
 
       return JSON.stringify({
         success: true,

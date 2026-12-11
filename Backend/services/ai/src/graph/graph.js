@@ -513,9 +513,7 @@ const getRecentMessages = (messages = []) => {
     return messages;
   }
 
-  const firstUserMessage = () => {
-    messages.find((message) => HumanMessage.isInstance(message));
-  };
+  const firstUserMessage = messages.find(message => HumanMessage.isInstance(message));
 
   const recents = messages.slice(-max_message);
 
@@ -526,8 +524,8 @@ const getRecentMessages = (messages = []) => {
   return recents;
 };
 
-export const graph = async ({ projectId, userId }) => {
-  const tools = fileTools({ projectId, userId });
+export const graph = async ({ projectId, userId, recordChange }) => {
+  const tools = fileTools({ projectId, userId, recordChange });
 
   const model = openRouterllm.bindTools(tools);
 

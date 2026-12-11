@@ -2,6 +2,8 @@ import { AIMessage, HumanMessage } from "@langchain/core/messages";
 import { graph } from "../graph/graph.js";
 import { deductCredits } from "../utils/deductCredits.js";
 
+import { Turn, Change } from "./history.js";
+
 const buildHistory = (history) => {
   if (!Array.isArray(history)) {
     return [];
@@ -39,23 +41,28 @@ const sendEvent = (res, type, data) => {
 };
 
 export const chat = async (req, res) => {
-    let disconnected = false;
+  let disconnected = false;
+  let turn;
+  let finalMessage = "";
+  let historyIncomplete = false;
   try {
     const { projectId, message, history = [] } = req.body;
     const userId = req.headers["x-user-id"];
 
-    if (!projectId) {
+    if (!userId) return res.sendStatus(401);
+    if (typeof projectId !== "string" || !projectId) {
       return res.status(400).json({
         message: "projectId not found",
       });
     }
-    if (!message) {
+    if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
         message: "message not found",
       });
     }
 
-    res.setHeader("Content-Type", "text/event-stream; cherset=utf-8");
+    turn = await Turn.create({ projectId, owner: userId, prompt: message.trim() });
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
 
     res.setHeader("Cache-Control", "no-cache, no-transform");
 
@@ -75,7 +82,15 @@ export const chat = async (req, res) => {
       message: "AI Started",
     });
 
-    const graphData = await graph({ projectId, userId });
+    const graphData = await graph({ projectId, userId, recordChange: async change => {
+      try {
+        await Change.create({ ...change, turn: turn._id });
+      } catch (error) {
+        // The file write already succeeded. Retrying the tool could duplicate it.
+        historyIncomplete = true;
+        console.error("Could not record checkpoint edit", error.name);
+      }
+    } });
 
     const messages = buildHistory(history);
 
@@ -97,7 +112,7 @@ export const chat = async (req, res) => {
 
 
 
-    let finalMessage=""
+
 
     for await(const chunk of stream){
 
@@ -158,6 +173,8 @@ export const chat = async (req, res) => {
         }
     }
 
+    const status = historyIncomplete ? "partial" : disconnected ? "interrupted" : "complete";
+    await Turn.updateOne({ _id: turn._id }, { reply: finalMessage, status });
     if(!disconnected && !res.writableEnded){
         sendEvent(res,"done",{
             success:true,
@@ -170,6 +187,7 @@ export const chat = async (req, res) => {
 
 
   } catch (error) {
+    if (turn) await Turn.updateOne({ _id: turn._id }, { reply: finalMessage, status: "interrupted" }).catch(error => console.error("Checkpoint status update failed", error.message));
     if(disconnected){
         return
     }
@@ -178,7 +196,7 @@ export const chat = async (req, res) => {
             success:false,
             message:error?.message || "AI Request Failed."
         })
-        if(!req.writableEnded){
+        if(!res.writableEnded){
             res.end()
         }
         return 

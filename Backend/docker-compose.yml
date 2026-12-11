@@ -3,3 +3,107 @@ services:
     image: redis
     ports:
       - 6379:6379
+
+  gateway:
+    image: ide-gateway
+    build:
+      context: .
+      dockerfile: gateway/dockerfile
+    env_file: ./gateway/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+      AUTH_SERVICE: http://auth:3001
+      PROJECT_SERVICE: http://project:3002
+      FILE_SERVICE: http://file:3003
+      AI_SERVICE: http://ai:3004
+      TERMINAL_SERVICE: http://terminal:3005
+      PAYMENT_SERVICE: http://payment:3006
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      - redis
+      - auth
+      - project
+      - file
+      - ai
+      - terminal
+      - payment
+
+  auth:
+    image: ide-auth
+    build:
+      context: .
+      dockerfile: services/auth/dockerfile
+    env_file: ./services/auth/.env
+    volumes:
+      - type: bind
+        source: ./services/auth/src/serviceAccountKey.json
+        target: /app/services/auth/src/serviceAccountKey.json
+        read_only: true
+        bind:
+          create_host_path: false
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - redis
+
+  project:
+    image: ide-project
+    build:
+      context: .
+      dockerfile: services/project/dockerfile
+    env_file: ./services/project/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - redis
+
+  file:
+    image: ide-file
+    build:
+      context: .
+      dockerfile: services/file/dockerfile
+    env_file: ./services/file/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      - redis
+
+  ai:
+    image: ide-ai
+    build:
+      context: .
+      dockerfile: services/ai/dockerfile
+    env_file: ./services/ai/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+      FILE_SERVICE_URL: http://file:3003
+      AUTH_SERVICE: http://auth:3001
+    depends_on:
+      - redis
+
+  terminal:
+    image: ide-terminal
+    build:
+      context: .
+      dockerfile: services/terminal/dockerfile
+    env_file: ./services/terminal/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+      FILE_SERVICE_URL: http://file:3003
+    ports:
+      - "127.0.0.1:3005:3005"
+    depends_on:
+      - redis
+
+  payment:
+    image: ide-payment
+    build:
+      context: .
+      dockerfile: services/payment/dockerfile
+    env_file: ./services/payment/.env
+    environment:
+      REDIS_URL: redis://redis:6379
+      AUTH_SERVICE: http://auth:3001
+    depends_on:
+      - redis

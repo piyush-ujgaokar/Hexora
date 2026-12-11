@@ -2,7 +2,9 @@ import {getAuth} from "firebase-admin/auth"
 import { app } from "../config/firebase.js";
 import userModel from "../models/user.model.js";
 import crypto from "crypto"
-import redis from "../../../../shared/redis/redis.js";
+import { createRedisClient } from "../../../../shared/redis/redis.js";
+
+const redis = createRedisClient();
 
 
 export const loginController=async(req,res)=>{
@@ -23,15 +25,24 @@ export const loginController=async(req,res)=>{
 
         const sessionId=crypto.randomUUID()
 
-        await redis.set(`user-session-${user._id}`,sessionId,"EX", 7*24*60*60)
-
-        await redis.set(`session-${sessionId}`,JSON.stringify({
+        const session = JSON.stringify({
             name:user.name,
             _id:user._id,
             email:user.email,
             avatar:user.avatar,
             credits:user.credits
-        }),"EX",7*24*60*60)
+        });
+        const ttl = 7 * 24 * 60 * 60;
+        try {
+            const results = await redis.multi()
+                .set(`session-${sessionId}`, session, "EX", ttl)
+                .set(`user-session-${user._id}`, sessionId, "EX", ttl)
+                .exec();
+            if (!results || results.some(([error]) => error)) throw new Error("Session write failed");
+        } catch (error) {
+            console.error("Redis session write failed:", error.message);
+            return res.status(503).json({ message: "The session service is unavailable. Please try signing in again." });
+        }
 
 
         const isProduction = process.env.NODE_ENV === "production"

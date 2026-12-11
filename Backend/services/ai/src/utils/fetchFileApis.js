@@ -49,19 +49,19 @@ export const createFile=async({projectId,name,parentId,content = "",language = "
 }
 
 
-export const updateFile=async({name, content="", userId, id})=>{
+export const updateFile=async({projectId, name, content="", userId, id})=>{
 
     try {
 
        const response= await axios.post(`${File_url}/file/update/${id}`,
-        {name,content},
+        {name,content, projectId, capturePrevious:true},
         {headers:{
                 "x-user-id":String(userId)
             }
         }
         )
 
-        return response.data.file
+        return response.data
     } catch (error) {
         throw new Error(error)
         
@@ -69,12 +69,12 @@ export const updateFile=async({name, content="", userId, id})=>{
 }
 
 
-export const deleteFile=async({userId, id})=>{
+export const deleteFile=async({projectId, userId, id})=>{
 
     try {
 
        const response= await axios.delete(`${File_url}/file/${id}`,
-        {headers:{
+        {params:{projectId},headers:{
                 "x-user-id":String(userId)
             }
         }

@@ -13,8 +13,8 @@ const SideBar = ({ activeSession, setActiveSession }) => {
   ];
 
   return (
-    <aside className="flex h-full w-[232px] shrink-0 flex-col border-r border-[#e7dfd4] bg-[#f7f3ed] px-3 py-5 transition-colors duration-300 dark:border-white/[0.08] dark:bg-[#1b1a18]">
-      <div className="mb-3 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-[#9a8d7f] dark:text-[#938a80]">
+    <aside className="flex h-full w-[232px] shrink-0 flex-col border-r border-[#e7dfd4] bg-[#f7f3ed] px-3 py-5">
+      <div className="mb-3 px-3 font-mono text-[10px] uppercase tracking-[0.16em] text-[#9a8d7f]">
         Workspace
       </div>
       <nav aria-label="Workspace navigation" className="flex flex-col gap-1">
@@ -29,8 +29,8 @@ const SideBar = ({ activeSession, setActiveSession }) => {
               aria-current={isActive ? "page" : undefined}
               className={`relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[13px] font-medium transition-colors ${
                 isActive
-                  ? "bg-[#eee5d9] text-[#372d25] dark:bg-white/[0.08] dark:text-[#f3ede4]"
-                  : "text-[#766b60] hover:bg-[#f0ebe3] hover:text-[#352c25] dark:text-[#a9a197] dark:hover:bg-white/[0.05] dark:hover:text-white"
+                  ? "bg-[#eee5d9] text-[#372d25]"
+                  : "text-[#766b60] hover:bg-[#f0ebe3] hover:text-[#352c25]"
               }`}
             >
               {isActive && (
@@ -47,34 +47,34 @@ const SideBar = ({ activeSession, setActiveSession }) => {
         })}
       </nav>
 
-      <div className="my-5 h-px bg-[#e7dfd4] dark:bg-white/[0.08]" />
+      <div className="my-5 h-px bg-[#e7dfd4]" />
 
-      <div className="rounded-xl border border-[#e7dfd4] bg-[#fbf9f5] p-3.5 dark:border-white/[0.08] dark:bg-white/[0.025]">
+      <div className="rounded-xl border border-[#e7dfd4] bg-[#fbf9f5] p-3.5">
         <div className="flex items-center gap-2 text-[#d66a42]">
           <Coins size={14} />
-          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#81766b] dark:text-[#a39a90]">
+          <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-[#81766b]">
             AI credits
           </span>
         </div>
-        <p className="mt-2 font-mono text-[21px] leading-none text-[#312920] dark:text-[#f1e9de]">
+        <p className="mt-2 font-mono text-[21px] leading-none text-[#312920]">
           {credits.toLocaleString()}
         </p>
-        <p className="mt-1 text-[11px] text-[#93877b] dark:text-[#a1988f]">
+        <p className="mt-1 text-[11px] text-[#93877b]">
           available to build
         </p>
         <button
           type="button"
           onClick={() => navigate("/plan")}
-          className="mt-3 flex w-full items-center justify-between border-t border-[#eee7de] pt-3 text-[11px] font-medium text-[#bd5b36] transition hover:text-[#8d3c24] dark:border-white/[0.08] dark:text-[#f09a72] dark:hover:text-[#ffc0a5]"
+          className="mt-3 flex w-full items-center justify-between border-t border-[#eee7de] pt-3 text-[11px] font-medium text-[#bd5b36] transition hover:text-[#8d3c24]"
         >
           View plans
           <Zap size={12} />
         </button>
       </div>
 
-      <div className="mt-auto flex items-center gap-2 border-t border-[#e7dfd4] px-2 pt-4 dark:border-white/[0.08]">
+      <div className="mt-auto flex items-center gap-2 border-t border-[#e7dfd4] px-2 pt-4">
         <span className="h-1.5 w-1.5 rounded-full bg-[#81936d]" />
-        <span className="font-mono text-[10px] text-[#8d8276] dark:text-[#a39a90]">
+        <span className="font-mono text-[10px] text-[#8d8276]">
           Hexora workspace
         </span>
       </div>

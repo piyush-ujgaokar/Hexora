@@ -40,12 +40,12 @@ const Folder = ({ openFile,projectId, node, tree, reloadTree }) => {
   };
 
   const handleRenameFile = async () => {
-    await updateFile({
-      name: renameValue,
-      id: node?._id,
-      content: node?.content,
-    });
-    await reloadTree();
+    try {
+      await updateFile({ name: renameValue, id: node._id });
+      await reloadTree();
+    } catch (error) {
+      console.error("Unable to rename file", error);
+    }
   };
   const handleDeleteFile = async () => {
     await deleteFile(node?._id);

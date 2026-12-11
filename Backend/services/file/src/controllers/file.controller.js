@@ -161,6 +161,17 @@ export const updateFile = async (req, res) => {
 
     const userId = req.headers["x-user-id"];
 
+    if (req.body.capturePrevious === true) {
+      if (typeof content !== "string" || typeof req.body.projectId !== "string") {
+        return res.status(400).json({ message: "Project ID and file content are required" });
+      }
+      const changes = { content, size: content.length };
+      if (name) Object.assign(changes, { name, extension: name.includes(".") ? name.split(".").pop() : "" });
+      const previous = await fileModel.findOneAndUpdate({ owner: userId, projectId: req.body.projectId, _id: req.params.id, type: "file", isDeleted: false }, { $set: changes }, { returnDocument: "before" }).lean();
+      if (!previous) return res.status(404).json({ message: "File not found" });
+      return res.json({ previous: { name: previous.name, content: previous.content }, file: { ...previous, ...changes } });
+    }
+
     const file = await fileModel.findOne({
       owner: userId,
       _id: req.params.id,
@@ -175,11 +186,12 @@ export const updateFile = async (req, res) => {
 
     if (name) {
       file.name = name;
-      const extension = name.includes(".") ? name.split(".").pop() : "";
+      file.extension = name.includes(".") ? name.split(".").pop() : "";
     }
 
-    if (content !== "undefined") {
-      ((file.content = content), (file.size = content.length));
+    if (typeof content === "string") {
+      file.content = content;
+      file.size = content.length;
     }
 
     await file.save();
@@ -199,9 +211,10 @@ export const deleteFile = async (req, res) => {
   try {
     const userId = req.headers["x-user-id"];
 
-    const file = await fileModel.findByIdAndDelete(req.params.id, {
-      isDeleted: true,
-    });
+    const filter = { _id: req.params.id, owner: userId };
+    if (req.query.projectId) Object.assign(filter, { projectId: String(req.query.projectId), type: "file" });
+    const file = await fileModel.findOneAndDelete(filter);
+    if (!file) return res.status(404).json({ message: "File not found" });
 
     return res.status(200).json({
       message: "File Delete Successfully",

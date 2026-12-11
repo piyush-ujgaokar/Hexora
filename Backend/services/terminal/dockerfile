@@ -1,0 +1,15 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+RUN apk add --no-cache bash python3 make g++
+
+COPY ./services/terminal/package*.json ./services/terminal/
+
+RUN cd ./services/terminal && npm_config_nodedir=/usr/local npm install
+
+COPY ./services/terminal ./services/terminal
+
+WORKDIR /app/services/terminal
+
+CMD ["npm", "run", "dev"]

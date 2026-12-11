@@ -31,7 +31,8 @@ const AuthPage = () => {
     } catch (error) {
       console.error("Failed to sign in:", error);
       setErrorMessage(
-        error?.message || "Something went wrong while signing in. Please try again.",
+        (error.response?.status === 503 && error.response.data?.message) ||
+          error.message || "Something went wrong while signing in. Please try again.",
       );
     } finally {
       setLoading(false);

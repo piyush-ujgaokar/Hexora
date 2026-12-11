@@ -1,0 +1,16 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+COPY ./services/project/package*.json ./services/project/
+
+RUN cd ./services/project && npm install
+
+COPY ./services/project ./services/project
+
+COPY ./shared ./shared
+RUN ln -s /app/services/project/node_modules /app/node_modules
+
+WORKDIR /app/services/project
+
+CMD ["npm", "run", "dev"]
