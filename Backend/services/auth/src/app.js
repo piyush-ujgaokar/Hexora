@@ -8,11 +8,11 @@ app.use(express.json())
 
 app.use("/auth",authRoutes)
 
-// app.get("/",(req,res)=>{
-//     return res.status(200).json({
-//         message:"Auth server is healthy"
-//     })
-// })
+app.get("/",(req,res)=>{
+    return res.status(200).json({
+        message:"Auth server is healthy"
+    })
+})
 
 export default app
 
